@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>経歴タイムライン</title>
+<style>
+  :root{
+    --ink:#1f2328;
+    --sub:#93989f;
+    --grid:#ebedf0;
+    --today:#ef4694;
+    --card-bg:#ffffff;
+    --page-bg:#f2f3f6;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--page-bg);
+    font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+    color:var(--ink);
+    padding:40px 20px;
+    display:flex;
+    justify-content:center;
+  }
+  .page{
+    width:100%;
+    max-width:1080px;
+  }
+  .eyebrow{
+    font-size:12px;
+    letter-spacing:.08em;
+    color:var(--sub);
+    margin:0 4px 10px;
+    font-weight:600;
+  }
+  .card{
+    background:var(--card-bg);
+    border-radius:16px;
+    box-shadow:0 1px 2px rgba(20,20,30,.04), 0 10px 30px -12px rgba(20,20,30,.12);
+    border:1px solid #edeef1;
+    overflow:hidden;
+  }
+  .card-top{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding:20px 24px 4px;
+  }
+  .card-title{
+    font-size:16px;
+    font-weight:700;
+    margin:0;
+  }
+  .card-hint{
+    font-size:12px;
+    color:var(--sub);
+  }
+
+  .scroll-region{
+    position:relative;
+    overflow-x:auto;
+    overflow-y:hidden;
+    padding-bottom:6px;
+  }
+  .scroll-region::-webkit-scrollbar{height:8px;}
+  .scroll-region::-webkit-scrollbar-track{background:transparent;}
+  .scroll-region::-webkit-scrollbar-thumb{background:#dfe1e6;border-radius:4px;}
+
+  .timeline{
+    position:relative;
+    width:1620px;
+    padding:8px 0 0;
+  }
+
+  .axis{
+    position:relative;
+    height:22px;
+  }
+  .axis .yr{
+    position:absolute;
+    top:0;
+    font-size:12px;
+    color:var(--sub);
+    font-variant-numeric:tabular-nums;
+    transform:translateX(2px);
+    white-space:nowrap;
+  }
+
+  .gridlines{
+    position:absolute;
+    top:0;
+    bottom:0;
+    left:0;
+    right:0;
+    pointer-events:none;
+  }
+  .gridlines .line{
+    position:absolute;
+    top:0;
+    bottom:0;
+    width:1px;
+    background:var(--grid);
+  }
+
+  .today{
+    position:absolute;
+    top:0;
+    bottom:0;
+    width:2px;
+    background:var(--today);
+    z-index:3;
+  }
+  .today::before,.today::after{
+    content:"";
+    position:absolute;
+    left:50%;
+    width:8px;
+    height:8px;
+    border-radius:50%;
+    background:var(--today);
+    transform:translateX(-50%);
+  }
+  .today::before{top:-4px;}
+  .today::after{bottom:-4px;}
+
+  .rows{
+    position:relative;
+    height:590px;
+  }
+  .entry{
+    position:absolute;
+    width:max-content;
+  }
+  .entry-head{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin-bottom:6px;
+  }
+  .badge{
+    width:22px;
+    height:22px;
+    border-radius:7px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    font-weight:700;
+    color:#fff;
+    flex:none;
+  }
+  .entry-name{
+    font-size:14px;
+    font-weight:700;
+    white-space:nowrap;
+  }
+  .entry-bar{
+    height:26px;
+    border-radius:8px;
+    min-width:6px;
+  }
+  .entry-meta{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-top:6px;
+    white-space:nowrap;
+  }
+  .tag{
+    font-size:11px;
+    font-weight:700;
+    padding:3px 9px;
+    border-radius:99px;
+  }
+  .duration{
+    font-size:12px;
+    color:var(--sub);
+    font-variant-numeric:tabular-nums;
+  }
+
+  .badge-medley{background:#ec4899;}
+  .badge-nogulab{background:#4f7df0;}
+  .badge-excite{background:#f0763f;}
+  .badge-edu{background:#8b93a1;}
+
+  .bar-cyan{background:#cdeaf0;}
+  .bar-green{background:#cfeed3;}
+  .bar-yellow{background:#f5eab8;}
+  .bar-gray{background:#e3e5e9;}
+
+  .tag-fulltime{background:#d7eef2;color:#1c7a8c;}
+  .tag-owner{background:#dcf0dd;color:#2f8f4e;}
+  .tag-parttime{background:#f7efc6;color:#96780f;}
+  .tag-grad{background:#e8eaee;color:#6b7280;}
+
+  .close-row{
+    position:absolute;
+  }
+  .close-btn{
+    font-size:12px;
+    font-weight:700;
+    color:#1c8c74;
+    background:#fff;
+    border:1.5px solid #1c8c74;
+    border-radius:99px;
+    padding:7px 20px;
+    cursor:pointer;
+    font-family:inherit;
+  }
+  .close-btn:hover{background:#f0fbf8;}
+  .close-btn:focus-visible{outline:2px solid #1c8c74;outline-offset:2px;}
+
+  .nav-btn{
+    position:absolute;
+    top:50%;
+    width:32px;
+    height:32px;
+    border-radius:50%;
+    border:1px solid #e4e6ea;
+    background:#fff;
+    color:#6b7280;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    box-shadow:0 4px 10px rgba(20,20,30,.08);
+    z-index:5;
+  }
+  .nav-btn:hover{color:var(--ink);}
+  .nav-btn:focus-visible{outline:2px solid var(--today);outline-offset:2px;}
+  .nav-left{left:10px;transform:translateY(-50%);}
+  .nav-right{right:10px;transform:translateY(-50%);}
+
+  .card-bottom{
+    height:14px;
+  }
+
+  .timeline.collapsed .rows{
+    height:170px;
+    overflow:hidden;
+  }
+  .fade{
+    position:absolute;
+    left:0;right:0;bottom:0;
+    height:60px;
+    background:linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.96));
+    pointer-events:none;
+    opacity:0;
+    transition:opacity .15s ease;
+  }
+  .timeline.collapsed .fade{opacity:1;}
+</style>
+</head>
+<body>
+
+<div class="page">
+  <p class="eyebrow">経歴タイムライン</p>
+  <div class="card">
+    <div class="card-top">
+      <p class="card-title">キャリア</p>
+      <p class="card-hint">左右にスクロールできます</p>
+    </div>
+
+    <div class="scroll-region" id="scrollRegion">
+      <div class="nav-btn nav-left" id="navLeft" role="button" tabindex="0" aria-label="左へスクロール">‹</div>
+      <div class="nav-btn nav-right" id="navRight" role="button" tabindex="0" aria-label="右へスクロール">›</div>
+
+      <div class="timeline" id="timeline">
+        <!-- top axis -->
+        <div class="axis" id="axisTop"></div>
+
+        <div class="gridlines" id="gridlinesTop" style="top:0; height:22px;"></div>
+
+        <div class="rows" id="rows">
+          <div class="gridlines" id="gridlinesRows" style="top:0; bottom:0;"></div>
+          <div class="today" id="todayRows" style="left:45px;"></div>
+
+          <div class="entry" style="left:45px; top:0px;">
+            <div class="entry-head">
+              <span class="badge badge-medley">M</span>
+              <span class="entry-name">株式会社メドレー</span>
+            </div>
+            <div class="entry-bar bar-cyan" style="width:8px;"></div>
+            <div class="entry-meta">
+              <span class="tag tag-fulltime">正社員</span>
+              <span class="duration">1ヶ月</span>
+            </div>
+          </div>
+
+          <div class="entry" style="left:53px; top:84px;">
+            <div class="entry-head">
+              <span class="badge badge-nogulab">N</span>
+              <span class="entry-name">NOGU-LAB株式会社</span>
+            </div>
+            <div class="entry-bar bar-green" style="width:150px;"></div>
+            <div class="entry-meta">
+              <span class="tag tag-owner">自営業</span>
+              <span class="duration">1年8ヶ月</span>
+            </div>
+          </div>
+
+          <div class="entry" style="left:203px; top:168px;">
+            <div class="entry-head">
+              <span class="badge badge-excite">e</span>
+              <span class="entry-name">エキサイト株式会社</span>
+            </div>
+            <div class="entry-bar bar-cyan" style="width:368px;"></div>
+            <div class="entry-meta">
+              <span class="tag tag-fulltime">正社員</span>
+              <span class="duration">4年1ヶ月</span>
+            </div>
+          </div>
+
+          <div class="entry" style="left:571px; top:252px;">
+            <div class="entry-head">
+              <span class="badge badge-excite">e</span>
+              <span class="entry-name">エキサイト株式会社</span>
+            </div>
+            <div class="entry-bar bar-yellow" style="width:53px;"></div>
+            <div class="entry-meta">
+              <span class="tag tag-parttime">パート・アルバイト</span>
+              <span class="duration">7ヶ月</span>
+            </div>
+          </div>
+
+          <div class="entry" style="left:624px; top:336px;">
+            <div class="entry-head">
+              <span class="badge badge-edu">🎓</span>
+              <span class="entry-name">東京電機大学大学院</span>
+            </div>
+            <div class="entry-bar bar-gray" style="width:180px;"></div>
+            <div class="entry-meta">
+              <span class="tag tag-grad">卒業</span>
+              <span class="duration">2年</span>
+            </div>
+          </div>
+
+          <div class="entry" style="left:804px; top:420px;">
+            <div class="entry-head">
+              <span class="badge badge-edu">🎓</span>
+              <span class="entry-name">東京電機大学</span>
+            </div>
+            <div class="entry-bar bar-gray" style="width:360px;"></div>
+            <div class="entry-meta">
+              <span class="tag tag-grad">卒業</span>
+              <span class="duration">4年</span>
+            </div>
+          </div>
+
+          <div class="close-row" style="left:804px; top:512px;">
+            <button class="close-btn" id="closeBtn">閉じる</button>
+          </div>
+
+          <div class="fade"></div>
+        </div>
+
+        <div class="gridlines" id="gridlinesBottom" style="top:0; height:22px;"></div>
+        <div class="axis" id="axisBottom"></div>
+      </div>
+    </div>
+    <div class="card-bottom"></div>
+  </div>
+</div>
+
+<script>
+  const YEARS = [
+    "27/01","2026/01","2025/01","2024/01","2023/01","2022/01","2021/01","2020/01",
+    "2019/01","2018/01","2017/01","2016/01","2015/01","2014/01","2013/01","2012/01",
+    "2011/01","2010/01"
+  ];
+  const COL_WIDTH = 90;
+
+  function buildAxis(el){
+    el.innerHTML = YEARS.map((y,i)=>`<span class="yr" style="left:${i*COL_WIDTH}px">${y}</span>`).join("");
+  }
+  function buildGrid(el){
+    el.innerHTML = YEARS.map((_,i)=>`<div class="line" style="left:${i*COL_WIDTH}px"></div>`).join("");
+  }
+
+  buildAxis(document.getElementById("axisTop"));
+  buildAxis(document.getElementById("axisBottom"));
+  buildGrid(document.getElementById("gridlinesTop"));
+  buildGrid(document.getElementById("gridlinesRows"));
+  buildGrid(document.getElementById("gridlinesBottom"));
+
+  const scrollRegion = document.getElementById("scrollRegion");
+  document.getElementById("navLeft").addEventListener("click", ()=>{
+    scrollRegion.scrollBy({left:-320, behavior:"smooth"});
+  });
+  document.getElementById("navRight").addEventListener("click", ()=>{
+    scrollRegion.scrollBy({left:320, behavior:"smooth"});
+  });
+
+  const timeline = document.getElementById("timeline");
+  const closeBtn = document.getElementById("closeBtn");
+  closeBtn.addEventListener("click", ()=>{
+    const collapsed = timeline.classList.toggle("collapsed");
+    closeBtn.textContent = collapsed ? "もっと見る" : "閉じる";
+  });
+</script>
+</body>
+</html>
